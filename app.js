@@ -19,6 +19,37 @@ filter:'<path d="M4 6h16M7 12h10m-7 6h4"/>'
 const icon=(name)=>'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+paths[name]+'</svg>';
 const $=selector=>document.querySelector(selector);
 const escapeHtml=value=>String(value??"").replace(/[&<>"']/g,letter=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[letter]);
+const everydayNames=[
+  [/\bCTR\b|클릭률/gi,"광고가 표시된 횟수 중 클릭한 비율"],
+  [/\bCVR\b|전환율/gi,"방문이나 클릭 중 구매·신청 같은 목표 행동으로 이어진 비율"],
+  [/\bROAS\b|광고비 대비 매출/gi,"광고비에 비해 광고로 번 매출의 비율"],
+  [/\bCPA\b|전환당 비용/gi,"구매나 신청 한 건을 얻는 데 쓴 광고비"],
+  [/\bCPC\b/gi,"클릭 한 번에 든 광고비"],
+  [/\bCPM\b/gi,"광고가 1,000번 표시되는 데 든 비용"],
+  [/\bROI\b/gi,"쓴 돈에 비해 남긴 이익의 비율"],
+  [/\bCAC\b/gi,"새 고객 한 명을 얻는 데 든 비용"],
+  [/\bAOV\b/gi,"주문 한 건의 평균 금액"],
+  [/\bLTV\b|\bCLV\b/gi,"고객 한 명이 이용하는 동안 가게에 가져오는 가치"],
+  [/이탈률|bounce[_ -]?rate/gi,"둘러보거나 이용하지 않고 떠난 방문의 비율"],
+  [/리텐션|유지율|retention(?:[_ -]?rate)?/gi,"다시 찾아오거나 계속 이용한 사람의 비율"],
+  [/\b(?:sessions?|세션)\b|세션/g,"방문 횟수"],
+  [/전환수|\bconversions?\b/gi,"구매·신청 같은 목표 행동 횟수"],
+  [/\bimpressions?\b|노출/gi,"광고나 게시물이 표시된 횟수"],
+  [/\bclicks?\b/gi,"클릭 횟수"],
+  [/\bviews?\b/gi,"조회수"],
+  [/\brevenue\b/gi,"매출"],
+  [/\bchannel\b/gi,"유입 경로"],
+  [/\bregion\b/gi,"지역"],
+  [/\bdate\b/gi,"날짜"]
+];
+function plainName(value){
+  return everydayNames.reduce((name,[pattern,replacement])=>name.replace(pattern,replacement),String(value??"")).replace(/ \(계산\)/g,"");
+}
+function metricName(metric){
+  if(metric.id==="conversion-rate") return "방문 중 구매·신청 같은 목표 행동으로 이어진 비율";
+  if(metric.id==="click-rate") return "광고가 표시된 횟수 중 클릭한 비율";
+  return plainName(metric.name);
+}
 const fmtNumber=new Intl.NumberFormat("ko-KR",{maximumFractionDigits:2});
 const fmt=(value,unit="")=>value===null||value===undefined?"—":fmtNumber.format(value)+unit;
 const metricValue=(value,metric)=>value!=null&&metric.abbreviated?"약 "+metric.abbreviated+" "+metric.unit:fmt(value,metric.unit);
@@ -79,28 +110,28 @@ function navButton(label,key,shape,selected,account=false){
   return '<button class="nav-item'+(account?' nav-account':'')+'" type="button" data-nav="'+escapeHtml(key)+'" '+(selected?'aria-current="page"':'')+'>'+icon(shape)+'<span>'+escapeHtml(label)+'</span></button>';
 }
 function navigation(){
-  $("#navigation").innerHTML=navButton("전체 보기","overview","grid",active==="overview")+'<div class="nav-section">내 KPI</div>'+
+  $("#navigation").innerHTML=navButton("전체 보기","overview","grid",active==="overview")+'<div class="nav-section">내 성과</div>'+
     (groups.length ? groups.map(group=>(group.providerIdentity
       ? navButton(sourceName(group),accountKey(group),"grid",active===accountKey(group),true)
       : '<div class="nav-source" title="'+escapeHtml(sourceName(group))+'">'+escapeHtml(sourceName(group))+'</div>')+
-      group.metrics.map(metric=>navButton(metric.name,group.id+":"+metric.id,"activity",active===group.id+":"+metric.id)).join("")).join("")
-      : '<p class="nav-note">분석을 시작하면 KPI가 여기에 표시돼요.</p>');
+      group.metrics.map(metric=>navButton(metricName(metric),group.id+":"+metric.id,"activity",active===group.id+":"+metric.id)).join("")).join("")
+      : '<p class="nav-note">분석을 시작하면 성과 항목가 여기에 표시돼요.</p>');
 }
 function stat(title,value,hint,shape){
   return '<div class="stat"><div class="stat-label">'+icon(shape)+escapeHtml(title)+'</div><strong>'+escapeHtml(value)+'</strong><small>'+escapeHtml(hint)+'</small></div>';
 }
 function header(title,sub,actions="",sample=false){
-  return '<header class="view-header"><div>'+(sample?'<span class="pill">샘플 데이터</span>':'')+'<h1>'+escapeHtml(title)+'</h1><p>'+escapeHtml(sub)+'</p></div>'+(actions?'<div class="header-actions">'+actions+'</div>':'')+'</header>';
+  return '<header class="view-header"><div>'+(sample?'<span class="pill">예시 자료</span>':'')+'<h1>'+escapeHtml(title)+'</h1><p>'+escapeHtml(sub)+'</p></div>'+(actions?'<div class="header-actions">'+actions+'</div>':'')+'</header>';
 }
 function legend(){
-  return '<div class="legend"><span><i class="key"></i> 대상 기간</span><span><i class="key compare"></i> 비교 기간</span></div>';
+  return '<div class="legend"><span><i class="key"></i> 이번 기간</span><span><i class="key compare"></i> 비교할 기간</span></div>';
 }
 function emptyOverview(){
-  return header("KPI 대시보드","데이터를 연결하고 기간별 성과와 변동을 확인하세요.",'<button class="soft" type="button" data-example>'+icon("chart")+' 예시 보기</button>')+
-    '<div class="summary-grid">'+stat("현재 값","—","대상 기간의 집계", "activity")+stat("비교 기간 값","—","비교 기간의 집계","clock")+stat("증감","—","두 기간의 변화","delta")+stat("목표 달성률","—","설정된 목표 기준","target")+'</div>'+
-    '<div class="analysis-grid"><section class="panel"><div class="panel-head"><div><h2>KPI 추이</h2><p>대상 기간과 비교 기간을 함께 살펴보세요.</p></div>'+legend()+'</div><div class="empty-chart"><div class="empty-callout"><div class="empty-icon">'+icon("activity")+'</div><strong>첫 데이터를 연결해 보세요</strong><p>위에 링크를 붙여넣거나 CSV · XLSX 파일을 추가하세요.</p><button class="primary" type="button" data-upload>'+icon("upload")+' 데이터 파일 선택</button></div></div></section>'+
-    '<section class="panel"><div class="panel-head"><div><h2>주요 변동 구간</h2><p>최근 성과가 크게 달라진 시점을 확인하세요.</p></div></div><div class="side-insight"><div class="insight-main"><strong>—</strong><small>시계열 데이터 연결 후 표시됩니다.</small></div><div class="steps"><div class="step"><span>'+icon("file")+'</span>데이터 확인</div><div class="step"><span>'+icon("filter")+'</span>분석할 KPI 선택</div><div class="step"><span>'+icon("chart")+'</span>추이와 기여도 확인</div></div></div></section></div>'+
-    '<section class="segments"><div class="panel-head"><h2>세그먼트별 기여도</h2></div><p class="muted">채널, 지역 등의 분해 기준이 있는 데이터를 연결하면 기여도를 볼 수 있어요.</p></section>';
+  return header("성과 한눈에 보기","데이터를 연결하고 기간별 성과와 변동을 확인하세요.",'<button class="soft" type="button" data-example>'+icon("chart")+' 예시 보기</button>')+
+    '<div class="summary-grid">'+stat("현재 값","—","이번 기간의 계산", "activity")+stat("비교할 기간 값","—","비교할 기간의 계산","clock")+stat("늘거나 줄어든 양","—","두 기간의 변화","delta")+stat("목표를 얼마나 채웠나요?","—","설정된 목표 기준","target")+'</div>'+
+    '<div class="analysis-grid"><section class="panel"><div class="panel-head"><div><h2>날짜별 변화</h2><p>이번 기간과 비교할 기간을 함께 살펴보세요.</p></div>'+legend()+'</div><div class="empty-chart"><div class="empty-callout"><div class="empty-icon">'+icon("activity")+'</div><strong>첫 데이터를 연결해 보세요</strong><p>위에 링크를 붙여넣거나 CSV · XLSX 파일을 추가하세요.</p><button class="primary" type="button" data-upload>'+icon("upload")+' 데이터 파일 선택</button></div></div></section>'+
+    '<section class="panel"><div class="panel-head"><div><h2>가장 크게 달라진 때</h2><p>최근 성과가 크게 달라진 시점을 확인하세요.</p></div></div><div class="side-insight"><div class="insight-main"><strong>—</strong><small>날짜별 자료 연결 후 표시됩니다.</small></div><div class="steps"><div class="step"><span>'+icon("file")+'</span>데이터 확인</div><div class="step"><span>'+icon("filter")+'</span>분석할 성과 항목 선택</div><div class="step"><span>'+icon("chart")+'</span>변화와 전체 변화에 보탠 정도 확인</div></div></div></section></div>'+
+    '<section class="segments"><div class="panel-head"><h2>항목별로 얼마나 달라졌나요?</h2></div><p class="muted">채널, 지역 등의 어떤 기준으로 나눠 볼까요?이 있는 데이터를 연결하면 전체 변화에 보탠 정도를 볼 수 있어요.</p></section>';
 }
 function overview(items,account){
   if(!items.length) return emptyOverview();
@@ -108,29 +139,29 @@ function overview(items,account){
     const {group,metric,key}=item,s=getSettings(item);
     const {a,b,current}=analyze(group,metric,s);
     const difference=a.value!==null&&b.value!==null?a.value-b.value:null;
-    const dateText=group.snapshot ? (group.observed?"스냅샷 · "+currentTime(group.observed):"업로드 데이터 스냅샷") : period(s.start,s.end);
+    const dateText=group.snapshot ? (group.observed?"조회한 시점의 값 · "+currentTime(group.observed):"업로드 데이터 조회한 시점의 값") : period(s.start,s.end);
     const spark=group.snapshot?[]:series(current,metric,s.start,s.end,Math.max(1,Math.ceil((distance(s.start,s.end)+1)/28)));
-    return '<button class="overview-card" type="button" data-nav="'+escapeHtml(key)+'"><span class="overview-name">'+icon("activity")+escapeHtml(metric.name)+'</span><strong>'+escapeHtml(metricValue(a.value,metric))+'</strong>'+
+    return '<button class="overview-card" type="button" data-nav="'+escapeHtml(key)+'"><span class="overview-name">'+icon("activity")+escapeHtml(metricName(metric))+'</span><strong>'+escapeHtml(metricValue(a.value,metric))+'</strong>'+
       (account?"":'<small>'+escapeHtml(difference===null?"비교 데이터 없음":signed(difference,metric.kind==="ratio"?"%p":"")+" 변화")+'</small><canvas class="spark" aria-hidden="true" data-spark="'+escapeHtml(JSON.stringify(spark.map(bin=>bin.value)))+'"></canvas>')+
-      (account?"":'<small>'+escapeHtml(dateText)+(group.kind==="sample"?" · 샘플 데이터":"")+'</small>')+'</button>';
+      (account?"":'<small>'+escapeHtml(dateText)+(group.kind==="sample"?" · 예시 자료":"")+'</small>')+'</button>';
   }).join("");
   const actions='<button class="soft" type="button" data-example>'+icon("chart")+' 예시 보기</button>';
   if(account){
     const refresh='<button class="soft" type="button" data-refresh="'+escapeHtml(account.lookupUrl)+'">'+icon("clock")+' 다시 조회</button>';
-    return header(account.name,account.platform+" 계정 KPI · "+currentTime(account.observed),refresh)+
+    return header(account.name,account.platform+" 계정 성과 · "+currentTime(account.observed),refresh)+
       '<div class="overview-grid">'+cards+'</div><div class="account-note"><p>출처 <a href="'+escapeHtml(account.providerDocs)+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(account.provider)+'</a> · <a href="'+escapeHtml(account.url)+'" target="_blank" rel="noopener noreferrer">원본 계정</a></p>'+
       '</div>';
   }
-  return header("KPI 대시보드",items.length+"개 지표 · "+groups.length+"개 데이터 소스",actions)+'<div class="overview-grid">'+cards+'</div>';
+  return header("성과 한눈에 보기",items.length+"개 지표 · "+groups.length+"개 자료 출처",actions)+'<div class="overview-grid">'+cards+'</div>';
 }
 function filterDate(id,title,value){
   return '<label class="filter"><span>'+title+'</span><input type="date" data-date="'+id+'" value="'+escapeHtml(value)+'"></label>';
 }
 function filterFields(group,s,metric){
-  const dates=group.snapshot?"":filterDate("start","대상 시작",s.start)+filterDate("end","대상 종료",s.end)+filterDate("from","비교 시작",s.from)+filterDate("to","비교 종료",s.to);
+  const dates=group.snapshot?"":filterDate("start","이번 기간 시작",s.start)+filterDate("end","이번 기간 끝",s.end)+filterDate("from","비교 시작",s.from)+filterDate("to","비교할 기간 끝",s.to);
   const dims=group.dimensions.map(dim=>{
     const values=[...new Set(group.rows.map(row=>segmentValue(row,dim)))].sort((a,b)=>a.localeCompare(b,"ko"));
-    return '<label class="filter"><span>'+escapeHtml(group.columns[dim])+'</span><select data-filter="'+dim+'"><option value="">전체</option>'+
+    return '<label class="filter"><span>'+escapeHtml(plainName(group.columns[dim]))+'</span><select data-filter="'+dim+'"><option value="">전체</option>'+
       values.map(value=>'<option value="'+escapeHtml(value)+'" '+(s.filters[dim]===value?"selected":"")+'>'+escapeHtml(value)+'</option>').join("")+'</select></label>';
   }).join("");
   const target=metric.abbreviated?"":'<label class="filter goal"><span>목표값</span><input type="number" inputmode="decimal" step="any" data-goal value="'+escapeHtml(s.goal)+'" placeholder="미설정"></label>';
@@ -147,20 +178,20 @@ function insight(bins,metric,group,dimension){
     const change=next.value-previous.value;
     if(change!==0&&(!largest||Math.abs(change)>Math.abs(largest.change))) largest={next,previous,change};
   }
-  if(!largest) return '<p class="muted">같은 길이의 연속 집계 구간에서 주요 변동이 확인되면 표시됩니다.</p>';
+  if(!largest) return '<p class="muted">같은 길이의 연속 계산 구간에서 주요 변동이 확인되면 표시됩니다.</p>';
   const {next,previous,change}=largest;
   let note='<p>[확인 필요] 변동의 원인을 판단할 추가 자료가 필요해요.</p>';
   if(dimension!==null&&metric.kind!=="mean"){
     const answer={current:next.items,previous:previous.items,a:aggregates(next.items,metric),b:aggregates(previous.items,metric)};
     const candidates=contributions(answer,metric,dimension).map(row=>({name:row.name,delta:metric.kind==="ratio"?row.contribution:row.change})).filter(row=>row.delta!==null&&Math.sign(row.delta)===Math.sign(change)).sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta));
-    if(candidates.length) note='<p>원인 후보 · '+escapeHtml(group.columns[dimension])+' <strong>'+escapeHtml(candidates[0].name)+'</strong> '+escapeHtml(signed(candidates[0].delta,metric.kind==="ratio"?"%p":""))+' 기여</p><p>[확인 필요] 원인으로 확인하려면 추가 자료가 필요해요.</p>';
+    if(candidates.length) note='<p>변화와 함께 나타난 일 · '+escapeHtml(plainName(group.columns[dimension]))+' <strong>'+escapeHtml(candidates[0].name)+'</strong> '+escapeHtml(signed(candidates[0].delta,metric.kind==="ratio"?"%p":""))+'만큼 영향</p><p>[확인 필요] 원인으로 확인하려면 추가 자료가 필요해요.</p>';
   }
   return '<div class="insight-main"><small>'+escapeHtml(binCaption(previous)+" → "+binCaption(next))+'</small><strong>'+escapeHtml(signed(change,metric.kind==="ratio"?"%p":metric.unit))+'</strong><small>'+escapeHtml(fmt(previous.value,metric.unit)+" → "+fmt(next.value,metric.unit))+'</small></div>'+note;
 }
 function segments(group,metric,s,answer){
-  if(!group.dimensions.length) return '<section class="segments"><h2>세그먼트별 기여도</h2><p class="muted">분해 기준으로 선택한 열이 없어요.</p></section>';
+  if(!group.dimensions.length) return '<section class="segments"><h2>항목별로 얼마나 달라졌나요?</h2><p class="muted">어떤 기준으로 나눠 볼까요?으로 선택한 열이 없어요.</p></section>';
   const dim=group.dimensions.includes(s.dimension)?s.dimension:group.dimensions[0];
-  const tabs=group.dimensions.map(value=>'<button type="button" data-dimension="'+value+'" aria-pressed="'+(value===dim)+'">'+escapeHtml(group.columns[value])+'</button>').join("");
+  const tabs=group.dimensions.map(value=>'<button type="button" data-dimension="'+value+'" aria-pressed="'+(value===dim)+'">'+escapeHtml(plainName(group.columns[value]))+'</button>').join("");
   const all=contributions(answer,metric,dim);
   const magnitude=row=>metric.kind==="ratio"?row.contribution:row.change;
   const positive=all.filter(row=>magnitude(row)>0).sort((a,b)=>magnitude(b)-magnitude(a));
@@ -179,42 +210,42 @@ function segments(group,metric,s,answer){
     return '<tr><td><button class="seg-label" type="button" data-segment="'+name+'" data-col="'+dim+'">'+name+'</button></td><td>'+escapeHtml(fmt(row.a,metric.unit))+'</td><td>'+escapeHtml(fmt(row.b,metric.unit))+'</td><td>'+escapeHtml(signed(row.change,unit))+bar(magnitude(row))+'</td><td>'+escapeHtml(signed(row.contribution,contribUnit))+'</td>'+
     (metric.kind==="ratio"?'<td>'+escapeHtml(signed(row.weightEffect,"%p"))+'</td><td>'+escapeHtml(signed(row.rateEffect,"%p"))+'</td>':"")+'</tr>';
   };
-  const explain=group.snapshot?"스냅샷의 세그먼트별 집계입니다.":metric.kind==="mean"?"단순 평균 지표는 기여도를 계산할 수 없어요.":metric.kind==="ratio"?"기여도는 분모 비중 변화와 세그먼트 내부 비율 변화의 합입니다.":answer.a.value!==null&&answer.a.value===answer.b.value?"전체 변화량이 0이라 기여율 대신 변화량을 표시합니다.":"변화량 기준 증가·감소 항목을 확인하세요. 기여율은 세그먼트 변화량 ÷ 전체 변화량입니다.";
+  const explain=group.snapshot?"조회한 시점의 값의 그룹별 계산입니다.":metric.kind==="mean"?"단순 평균 지표는 전체 변화에 보탠 정도를 계산할 수 없어요.":metric.kind==="ratio"?"전체 변화에 보탠 정도는 각 그룹의 크기가 바뀐 영향과 그룹 안의 비율이 바뀐 영향을 더한 값이에요.":answer.a.value!==null&&answer.a.value===answer.b.value?"전체 달라진 양이 0이라 전체 변화에서 차지한 비율 대신 달라진 양을 표시합니다.":"달라진 양 기준 증가·감소 항목을 확인하세요. 전체 변화에서 차지한 비율은 그룹 달라진 양 ÷ 전체 달라진 양입니다.";
   const rows=[...positive,...negative,...neutral];
-  const table=(list)=>'<div class="table-wrap"><table><thead><tr><th scope="col">세그먼트</th><th scope="col">현재</th><th scope="col">비교</th><th scope="col">변화량</th><th scope="col">기여도</th>'+(metric.kind==="ratio"?'<th scope="col">비중 효과</th><th scope="col">내부 변화</th>':"")+'</tr></thead><tbody>'+list.map(rowHtml).join("")+'</tbody></table></div>';
-  const body=(!rows.length?'<p class="muted">선택한 조건에 해당하는 세그먼트가 없어요.</p>':rows.length<=10?table(rows):table([...positive.slice(0,5),...negative.slice(0,5),...neutral.slice(0,Math.max(0,10-Math.min(positive.length,5)-Math.min(negative.length,5)))])+'<details class="more"><summary>전체 세그먼트 '+rows.length+'개 보기</summary>'+table(rows)+'</details>');
-  return '<section class="segments"><div class="panel-head"><div><h2>세그먼트별 기여도</h2><p>'+explain+'</p></div><div class="tabset" aria-label="분해 기준">'+tabs+'</div></div>'+body+'</section>';
+  const table=(list)=>'<div class="table-wrap"><table><thead><tr><th scope="col">그룹</th><th scope="col">현재</th><th scope="col">비교</th><th scope="col">달라진 양</th><th scope="col">전체 변화에 보탠 정도</th>'+(metric.kind==="ratio"?'<th scope="col">그룹 크기가 바뀐 영향</th><th scope="col">그룹 안의 비율이 바뀐 영향</th>':"")+'</tr></thead><tbody>'+list.map(rowHtml).join("")+'</tbody></table></div>';
+  const body=(!rows.length?'<p class="muted">선택한 조건에 해당하는 그룹가 없어요.</p>':rows.length<=10?table(rows):table([...positive.slice(0,5),...negative.slice(0,5),...neutral.slice(0,Math.max(0,10-Math.min(positive.length,5)-Math.min(negative.length,5)))])+'<details class="more"><summary>전체 그룹 '+rows.length+'개 보기</summary>'+table(rows)+'</details>');
+  return '<section class="segments"><div class="panel-head"><div><h2>항목별로 얼마나 달라졌나요?</h2><p>'+explain+'</p></div><div class="tabset" aria-label="어떤 기준으로 나눠 볼까요?">'+tabs+'</div></div>'+body+'</section>';
 }
 function formula(group,metric){
   if(metric.definition) return metric.definition;
-  if(metric.kind==="ratio") return "100 × "+group.columns[metric.n]+" 합계 ÷ "+group.columns[metric.d]+" 합계";
-  if(metric.kind==="mean") return group.columns[metric.index]+"의 유효 숫자 단순 평균 (가중치 미설정)";
-  return group.columns[metric.index]+"의 유효 숫자 합계";
+  if(metric.kind==="ratio") return plainName(group.columns[metric.n])+"의 합을 "+plainName(group.columns[metric.d])+"의 합으로 나누고 100을 곱했어요."  ;
+  if(metric.kind==="mean") return plainName(group.columns[metric.index])+"의 숫자를 더해 값이 있는 줄 수로 나눴어요.";
+  return plainName(group.columns[metric.index])+"에 적힌 숫자를 모두 더했어요.";
 }
 function sources(group,metric,s,answer,step){
   const warnings=[];
-  if(group.duplicates) warnings.push("완전히 같은 행 "+group.duplicates+"개가 원본에 포함돼 있어요. 집계에 포함했습니다.");
+  if(group.duplicates) warnings.push("완전히 같은 행 "+group.duplicates+"개가 원본에 포함돼 있어요. 계산에 포함했습니다.");
   if(group.invalidDates) warnings.push("날짜를 읽을 수 없는 행 "+group.invalidDates+"개를 제외했어요.");
   if(group.extra) warnings.push("헤더 뒤에 값이 있는 행 "+group.extra+"개에서 매핑되지 않은 열을 제외했어요.");
   if(answer.a.missing+answer.b.missing) warnings.push("선택 기간에서 값이 비어 있거나 지표 계산에 사용할 수 없는 행 "+(answer.a.missing+answer.b.missing)+"개를 제외했어요.");
   if(!group.snapshot){
     const expected=distance(s.start,s.end)+distance(s.from,s.to)+2;
     const covered=new Set(answer.current.map(row=>row.day)).size+new Set(answer.previous.map(row=>row.day)).size;
-    if(covered<expected) warnings.push((expected-covered)+"일은 선택한 기간·필터에 집계할 행이 없어요. 추이에서 빈 구간으로 처리합니다.");
-    if(distance(s.start,s.end)!==distance(s.from,s.to)) warnings.push("대상 기간과 비교 기간의 일수가 달라요.");
-    if(s.end>=koreaDay()||s.to>=koreaDay()) warnings.push("오늘 이후 날짜가 포함되어 있어 부분 집계일 수 있어요.");
+    if(covered<expected) warnings.push((expected-covered)+"일은 선택한 기간·조건에 계산할 행이 없어요. 변화에서 빈 구간으로 처리합니다.");
+    if(distance(s.start,s.end)!==distance(s.from,s.to)) warnings.push("이번 기간과 비교할 기간의 일수가 달라요.");
+    if(s.end>=koreaDay()||s.to>=koreaDay()) warnings.push("오늘 이후 날짜가 포함되어 있어 부분 계산일 수 있어요.");
   }
-  if(metric.kind==="mean") warnings.push("단순 평균입니다. 공식 집계에 가중치가 필요한지 확인하세요.");
+  if(metric.kind==="mean") warnings.push("단순 평균입니다. 공식 계산에 일부 값에 더 큰 비중을 줘야 하는지 확인하세요.");
   if(group.providerIdentity) warnings.push(...group.providerNotes);
   else if(group.kind==="link"&&group.snapshot) warnings.push("웹·SNS 공개 응답의 수치는 조회 시점에 확인한 값입니다. 방문·전환·매출에는 승인된 분석 데이터가 필요해요.");
   if(storageFailed) warnings.push("브라우저 저장 공간에 현재 분석을 기록하지 못했어요. 새로고침 전에 원본 파일을 보관하세요.");
-  const dateText=group.snapshot?(group.observed?"공개 조회 스냅샷 · "+currentTime(group.observed):"날짜 미매핑 · 업로드 데이터 전체"):"대상 "+period(s.start,s.end)+" / 비교 "+period(s.from,s.to);
-  const filters=Object.entries(s.filters).map(([dim,value])=>group.columns[dim]+" = "+value).join(", ")||"전체";
+  const dateText=group.snapshot?(group.observed?"공개 조회 조회한 시점의 값 · "+currentTime(group.observed):"날짜 미매핑 · 업로드 데이터 전체"):"대상 "+period(s.start,s.end)+" / 비교 "+period(s.from,s.to);
+  const filters=Object.entries(s.filters).map(([dim,value])=>plainName(group.columns[dim])+" = "+value).join(", ")||"전체";
   const line=(name,value)=>'<dt>'+name+'</dt><dd>'+escapeHtml(value)+'</dd>';
-  const origin=group.url?'<dt>원본 출처</dt><dd><a href="'+escapeHtml(group.url)+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(group.url)+'</a></dd>':line("원본 출처",group.kind==="sample"?"샘플 데이터 · 앱에 포함된 예시":group.name+" · "+group.sheet);
+  const origin=group.url?'<dt>원본 출처</dt><dd><a href="'+escapeHtml(group.url)+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(group.url)+'</a></dd>':line("원본 출처",group.kind==="sample"?"예시 자료 · 앱에 포함된 예시":group.name+" · "+group.sheet);
   const provider=group.provider?'<dt>조회 페이지</dt><dd><a href="'+escapeHtml(group.providerDocs)+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(group.provider)+'</a></dd>':"";
   const reader=group.readerDocs?'<dt>조회 경로</dt><dd>공개 계정 주소를 <a href="'+escapeHtml(group.readerDocs)+'" target="_blank" rel="noopener noreferrer">CORS.dev</a>로 전달해 조회합니다.</dd>':"";
-  return {warnings,content:'<details class="source"><summary>데이터 기준 및 출처'+(warnings.length?" · 확인 필요 "+warnings.length+"건":"")+'</summary><dl>'+origin+provider+reader+(group.endpoint&&group.endpoint!==group.url?line("조회 엔드포인트",group.endpoint):"")+line("적용 기간",dateText)+line("적용 필터",filters)+line("지표 정의",formula(group,metric))+line("집계 단위",group.snapshot?"스냅샷":step+"일 · Asia/Seoul (KST)")+line("분석 갱신",currentTime(group.updated))+'</dl>'+
+  return {warnings,content:'<details class="source"><summary>숫자를 구한 방법과 출처'+(warnings.length?" · 확인 필요 "+warnings.length+"건":"")+'</summary><dl>'+origin+provider+reader+(group.endpoint&&group.endpoint!==group.url?line("자료를 가져온 주소",group.endpoint):"")+line("적용 기간",dateText)+line("골라 본 조건",filters)+line("숫자를 구한 방법",formula(group,metric))+line("며칠씩 묶었나요?",group.snapshot?"조회한 시점의 값":step+"일 · Asia/Seoul (KST)")+line("자료를 본 시각",currentTime(group.updated))+'</dl>'+
     (warnings.length?'<ul>'+warnings.map(warning=>'<li>[확인 필요] '+escapeHtml(warning)+'</li>').join("")+'</ul>':"")+'</details>'};
 }
 function detail(item){
@@ -228,19 +259,19 @@ function detail(item){
   const current=group.snapshot?[]:series(answer.current,metric,s.start,s.end,step);
   const previous=group.snapshot?[]:series(answer.previous,metric,s.from,s.to,step);
   const src=sources(group,metric,s,answer,step);
-  const summary=stat("현재 값",metricValue(a.value,metric),group.snapshot?"스냅샷":period(s.start,s.end),"activity")+
-    stat("비교 기간 값",fmt(b.value,metric.unit),group.snapshot?"기간 비교 없음":period(s.from,s.to),"clock")+
-    stat("증감",signed(difference,metric.kind==="ratio"?"%p":metric.unit),relative===null?(b.value===0?"비교값 0 · 상대 증감률 계산 불가":"비교 데이터 없음"):signed(relative,"%")+" · 상대 증감률","delta")+
-    stat("목표 달성률",fmt(attainment,"%"),metric.abbreviated?"축약 공개 수치":goal===null?"목표 미설정":goal<=0?"양수 목표값이 필요해요":"목표 "+fmt(goal,metric.unit),"target");
+  const summary=stat("현재 값",metricValue(a.value,metric),group.snapshot?"조회한 시점의 값":period(s.start,s.end),"activity")+
+    stat("비교할 기간 값",fmt(b.value,metric.unit),group.snapshot?"기간 비교 없음":period(s.from,s.to),"clock")+
+    stat("늘거나 줄어든 양",signed(difference,metric.kind==="ratio"?"%p":metric.unit),relative===null?(b.value===0?"비교값 0 · 이전보다 몇 % 달라졌는지 계산 불가":"비교 데이터 없음"):signed(relative,"%")+" · 이전보다 몇 % 달라졌는지","delta")+
+    stat("목표를 얼마나 채웠나요?",fmt(attainment,"%"),metric.abbreviated?"축약 공개 수치":goal===null?"정한 목표가 없어요":goal<=0?"양수 목표값이 필요해요":"목표 "+fmt(goal,metric.unit),"target");
   const count=Math.max(current.length,previous.length);
   const hasTrend=[...current,...previous].some(bin=>bin.value!==null);
-  const plot=hasTrend?'<div class="plot"><canvas id="plot" role="img" aria-label="대상 기간과 비교 기간의 KPI 추이"></canvas></div><div class="plot-control"><label for="plot-point">구간 탐색</label><input type="range" id="plot-point" min="0" max="'+(count-1)+'" value="'+(count-1)+'" '+(count===1?"disabled":"")+'></div><div id="plot-readout" class="plot-readout" aria-live="polite"></div>'
-    :'<div class="empty-chart"><div class="empty-callout"><div class="empty-icon">'+icon("chart")+'</div><strong>'+(group.snapshot?"스냅샷 지표":"표시할 데이터가 없어요")+'</strong><p>'+(group.snapshot?"날짜별 데이터 파일을 추가하면 추이를 볼 수 있어요.":"기간이나 필터를 바꿔 보세요.")+'</p></div></div>';
+  const plot=hasTrend?'<div class="plot"><canvas id="plot" role="img" aria-label="이번 기간과 비교할 기간의 날짜별 변화"></canvas></div><div class="plot-control"><label for="plot-point">날짜별 값 보기</label><input type="range" id="plot-point" min="0" max="'+(count-1)+'" value="'+(count-1)+'" '+(count===1?"disabled":"")+'></div><div id="plot-readout" class="plot-readout" aria-live="polite"></div>'
+    :'<div class="empty-chart"><div class="empty-callout"><div class="empty-icon">'+icon("chart")+'</div><strong>'+(group.snapshot?"조회한 시점의 값 지표":"표시할 데이터가 없어요")+'</strong><p>'+(group.snapshot?"날짜별 데이터 파일을 추가하면 변화를 볼 수 있어요.":"기간이나 조건를 바꿔 보세요.")+'</p></div></div>';
   const name=(group.kind==="sample"?"예시 데이터":sourceName(group))+" · "+formula(group,metric);
   const notice=src.warnings.length?'<button class="text-button" type="button" data-source>[확인 필요] '+src.warnings.length+'건</button>':"";
-  return {current,previous,metric,hasTrend,html:header(metric.name,name,notice,group.kind==="sample")+filterFields(group,s,metric)+'<div class="summary-grid">'+summary+'</div>'+
-    '<div class="analysis-grid"><section class="panel"><div class="panel-head"><div><h2>KPI 추이</h2><p>'+(group.snapshot?"조회 가능한 값 한 시점":step+"일 단위 · 기간 시작부터 같은 순번으로 비교")+'</p></div>'+(!group.snapshot?legend():"")+'</div>'+plot+'</section>'+
-    '<section class="panel"><div class="panel-head"><div><h2>주요 변동 구간</h2><p>대상 기간에서 가장 큰 변화</p></div></div><div class="side-insight">'+insight(current,metric,group,s.dimension)+'</div></section></div>'+
+  return {current,previous,metric,hasTrend,html:header(metricName(metric),name,notice,group.kind==="sample")+filterFields(group,s,metric)+'<div class="summary-grid">'+summary+'</div>'+
+    '<div class="analysis-grid"><section class="panel"><div class="panel-head"><div><h2>날짜별 변화</h2><p>'+(group.snapshot?"조회 가능한 값 한 시점":step+"일 단위 · 기간 시작부터 같은 순번으로 비교")+'</p></div>'+(!group.snapshot?legend():"")+'</div>'+plot+'</section>'+
+    '<section class="panel"><div class="panel-head"><div><h2>가장 크게 달라진 때</h2><p>이번 기간에서 가장 큰 변화</p></div></div><div class="side-insight">'+insight(current,metric,group,s.dimension)+'</div></section></div>'+
     segments(group,metric,s,answer)+src.content};
 }
 
@@ -346,7 +377,7 @@ function render(){
   const items=kpis(),item=items.find(kpi=>kpi.key===active);
   const account=groups.find(group=>group.providerIdentity&&accountKey(group)===active);
   if(!item&&!account) active="overview";
-  $("#breadcrumb").textContent=item?.metric.name||account?.name||"전체 보기";
+  $("#breadcrumb").textContent=(item?metricName(item.metric):account?.name)||"전체 보기";
   const group=item?.group||account;
   $("#active-source").hidden=!group;
   $("#active-source").textContent=group?sourceName(group)+" · 갱신 "+currentTime(group.updated):"";
@@ -396,7 +427,7 @@ async function setSheet(source,index){
   source.profile=null;
   const sheet=source.sheets[index];
   try{
-    if(!sheet) throw new Error("데이터 시트가 없어요.");
+    if(!sheet) throw new Error("데이터 엑셀 탭가 없어요.");
     const data=profile(await sheet.load(),sheet.excel);
     source.profile=data;
     source.date=data.dateColumns[0]??null;
@@ -412,18 +443,18 @@ function resetCandidates(source){
 }
 function mappingDialog(){
   const html=mapping.map((source,i)=>{
-    const sheetControl=source.sheets.length>1?'<label class="filter"><span>시트</span><select data-sheet="'+i+'">'+source.sheets.map((sheet,index)=>'<option value="'+index+'" '+(index===source.sheet?"selected":"")+'>'+escapeHtml(sheet.name)+'</option>').join("")+'</select></label>':"";
-    if(!source.profile) return '<section class="mapping-section"><h3>'+escapeHtml(source.name)+'</h3>'+sheetControl+'<p class="muted">[확인 필요] '+escapeHtml(source.error||"시트를 확인 중이에요.")+'</p></section>';
+    const sheetControl=source.sheets.length>1?'<label class="filter"><span>엑셀 탭</span><select data-sheet="'+i+'">'+source.sheets.map((sheet,index)=>'<option value="'+index+'" '+(index===source.sheet?"selected":"")+'>'+escapeHtml(sheet.name)+'</option>').join("")+'</select></label>':"";
+    if(!source.profile) return '<section class="mapping-section"><h3>'+escapeHtml(source.name)+'</h3>'+sheetControl+'<p class="muted">[확인 필요] '+escapeHtml(source.error||"엑셀 탭를 확인 중이에요.")+'</p></section>';
     const {columns,rows}=source.profile;
-    const dateOptions=columns.map((name,index)=>'<option value="'+index+'" '+(index===source.date?"selected":"")+'>'+escapeHtml(name)+'</option>').join("");
+    const dateOptions=columns.map((name,index)=>'<option value="'+index+'" '+(index===source.date?"selected":"")+'>'+escapeHtml(plainName(name))+'</option>').join("");
     const dates=buildData(source.profile,source.date,source.dims).dates;
     const shown=columns.slice(0,8);
-    const choices=source.metrics.map(metric=>'<label title="'+escapeHtml(formula(source.profile,metric))+'"><input type="checkbox" data-metric="'+metric.id+'" data-map="'+i+'" '+(source.chosen.has(metric.id)?"checked":"")+'><span>'+escapeHtml(metric.name)+(metric.kind==="mean"?" · 단순 평균":"")+'</span></label>').join("");
-    const dims=columns.map((name,index)=>index===source.date?"":'<label><input type="checkbox" data-dim-map="'+index+'" data-map="'+i+'" '+(source.dims.includes(index)?"checked":"")+'><span>'+escapeHtml(name)+'</span></label>').join("");
-    return '<section class="mapping-section"><h3>'+escapeHtml(source.name)+'</h3><p class="muted">'+rows.length.toLocaleString("ko-KR")+'개 행 · '+escapeHtml(dates.length?period(dates[0],dates.at(-1)):source.date===null?"스냅샷":"[확인 필요] 날짜를 읽을 수 있는 행이 없어요.")+'</p><div class="mapping-controls">'+sheetControl+
-      '<label class="filter"><span>날짜 열</span><select data-date-map="'+i+'"><option value="">없음 · 스냅샷</option>'+dateOptions+'</select></label></div>'+
-      '<div class="mapping-preview"><table aria-label="데이터 미리보기"><thead><tr>'+shown.map(name=>'<th scope="col">'+escapeHtml(name)+'</th>').join("")+'</tr></thead><tbody>'+rows.slice(0,2).map(row=>'<tr>'+shown.map((_,index)=>'<td>'+escapeHtml(row[index])+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>'+
-      '<details><summary>분해 기준 '+source.dims.length+'개</summary><div class="mapping-options">'+dims+'</div></details><p class="muted">생성할 KPI</p><div class="mapping-options">'+(choices||'<p class="muted">매핑 후 수치 열을 확인하세요.</p>')+'</div></section>';
+    const choices=source.metrics.map(metric=>'<label title="'+escapeHtml(formula(source.profile,metric))+'"><input type="checkbox" data-metric="'+metric.id+'" data-map="'+i+'" '+(source.chosen.has(metric.id)?"checked":"")+'><span>'+escapeHtml(metricName(metric))+(metric.kind==="mean"?" · 평균":"")+'</span></label>').join("");
+    const dims=columns.map((name,index)=>index===source.date?"":'<label><input type="checkbox" data-dim-map="'+index+'" data-map="'+i+'" '+(source.dims.includes(index)?"checked":"")+'><span>'+escapeHtml(plainName(name))+'</span></label>').join("");
+    return '<section class="mapping-section"><h3>'+escapeHtml(source.name)+'</h3><p class="muted">'+rows.length.toLocaleString("ko-KR")+'개 행 · '+escapeHtml(dates.length?period(dates[0],dates.at(-1)):source.date===null?"조회한 시점의 값":"[확인 필요] 날짜를 읽을 수 있는 행이 없어요.")+'</p><div class="mapping-controls">'+sheetControl+
+      '<label class="filter"><span>날짜 열</span><select data-date-map="'+i+'"><option value="">없음 · 조회한 시점의 값</option>'+dateOptions+'</select></label></div>'+
+      '<div class="mapping-preview"><table aria-label="데이터 미리보기"><thead><tr>'+shown.map(name=>'<th scope="col">'+escapeHtml(plainName(name))+'</th>').join("")+'</tr></thead><tbody>'+rows.slice(0,2).map(row=>'<tr>'+shown.map((_,index)=>'<td>'+escapeHtml(row[index])+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>'+
+      '<details><summary>어떤 기준으로 나눠 볼까요? '+source.dims.length+'개</summary><div class="mapping-options">'+dims+'</div></details><p class="muted">생성할 성과 항목</p><div class="mapping-options">'+(choices||'<p class="muted">매핑 후 수치 열을 확인하세요.</p>')+'</div></section>';
   }).join("");
   $("#mapping-content").innerHTML=html;
   checkBuild();
@@ -447,7 +478,7 @@ async function startAnalysis(event){
   try{social=url?accountLink(url):null;}
   catch(error){status(error.message);return;}
   setBusy(true);
-  status(social?social.name+" 공개 계정의 KPI를 조회하는 중이에요.":"데이터 출처와 사용할 수 있는 열을 확인하는 중이에요.");
+  status(social?social.name+" 공개 계정의 성과 항목을 조회하는 중이에요.":"데이터 출처와 사용할 수 있는 열을 확인하는 중이에요.");
   const tasks=selection.map(file=>[file.name,()=>readFile(file)]);
   if(social) tasks.push([social.name,()=>socialSnapshot(social)]);
   else if(url) tasks.push([url,()=>readLink(url)]);
@@ -470,7 +501,7 @@ async function startAnalysis(event){
     navigate(accountKey(account));
     $("#url").value="";
   }
-  status(note||(account?account.platform+" 계정의 KPI "+account.metrics.length+"개를 불러왔어요.":mapping.length>1?"여러 출처에서 KPI를 추출했어요. 출처별로 생성합니다.":""));
+  status(note||(account?account.platform+" 계정의 성과 항목 "+account.metrics.length+"개를 불러왔어요.":mapping.length>1?"여러 출처에서 성과 항목을 추출했어요. 출처별로 생성합니다.":""));
   if(mapping.length){
     mappingDialog();
     if(failed.length) $("#mapping-content").insertAdjacentHTML("afterbegin",'<p class="muted" role="status">'+escapeHtml(note)+'</p>');
@@ -491,7 +522,7 @@ function buildDashboards(){
   mapping=[];selection=[];$("#file").value="";$("#url").value="";
   fileChips();
   navigate(added[0].id+":"+added[0].metrics[0].id);
-  status(added.reduce((sum,group)=>sum+group.metrics.length,0)+"개 KPI를 생성했어요."+(storageFailed?" 브라우저 저장 공간이 부족해요.":""));
+  status(added.reduce((sum,group)=>sum+group.metrics.length,0)+"개 성과 항목을 생성했어요."+(storageFailed?" 브라우저 저장 공간이 부족해요.":""));
 }
 function sample(){
   const existing=groups.find(group=>group.kind==="sample");

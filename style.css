@@ -12,3 +12,5 @@ dialog{border:0;border-radius:16px;padding:0;width:min(665px,calc(100vw - 26px))
 .account-note{margin:15px 0;color:var(--muted);font-size:13px;line-height:1.6}.nav-account{padding-top:8px;padding-bottom:8px;min-height:34px;font-size:13px;font-weight:750}
 
 .intake-meta:not(:has(.file-chip, #active-source:not([hidden]))){display:none}
+
+.overview-name,.nav-item span:last-child{white-space:normal;overflow-wrap:anywhere}.overview-card{white-space:normal}.overview-name{align-items:flex-start}.stat-label{line-height:1.35}
