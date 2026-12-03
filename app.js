@@ -1,5 +1,5 @@
 import {readFile,readLink,profile,candidates,buildData,defaults,koreaDay,shift,distance,num,aggregates,analyze,series,contributions,segmentValue} from "./data.js";
-import {accountLink,hasConnection,socialSnapshot} from "./social.js";
+import {accountLink,socialSnapshot} from "./social.js?v=public-kpi-1";
 
 const paths={
 activity:'<path d="M3 12h4l3-7 4 14 3-7h4"/>', plus:'<path d="M12 5v14M5 12h14"/>',
@@ -21,6 +21,7 @@ const $=selector=>document.querySelector(selector);
 const escapeHtml=value=>String(value??"").replace(/[&<>"']/g,letter=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[letter]);
 const fmtNumber=new Intl.NumberFormat("ko-KR",{maximumFractionDigits:2});
 const fmt=(value,unit="")=>value===null||value===undefined?"—":fmtNumber.format(value)+unit;
+const metricValue=(value,metric)=>value!=null&&metric.abbreviated?"약 "+metric.abbreviated+" "+metric.unit:fmt(value,metric.unit);
 const signed=(value,unit="")=>value===null||value===undefined?"—":(value>0?"+":"")+fmt(value,unit);
 const short=date=>date?.slice(5)?.replace("-",".")||"—";
 const dateLabel=date=>date.replaceAll("-",".");
@@ -30,8 +31,6 @@ const storageKey="kpi-studio-v1";
 const selfId=()=>crypto.randomUUID?.()||Math.random().toString(36).slice(2);
 let selection=[], mapping=[], busy=false, resize, drawTicket, storageFailed=false;
 let groups=[], prefs={}, active="overview";
-const connections={};
-let connectionPlatform="youtube",resumeAnalysis=false;
 try{
   const saved=JSON.parse(localStorage.getItem(storageKey)||"{}");
   groups=saved.groups||[];
@@ -111,7 +110,7 @@ function overview(items,account){
     const difference=a.value!==null&&b.value!==null?a.value-b.value:null;
     const dateText=account?metric.definition:group.snapshot ? (group.observed?"스냅샷 · "+currentTime(group.observed):"업로드 데이터 스냅샷") : period(s.start,s.end);
     const spark=group.snapshot?[]:series(current,metric,s.start,s.end,Math.max(1,Math.ceil((distance(s.start,s.end)+1)/28)));
-    return '<button class="overview-card" type="button" data-nav="'+escapeHtml(key)+'"><span class="overview-name">'+icon("activity")+escapeHtml(metric.name)+'</span><strong>'+escapeHtml(fmt(a.value,metric.unit))+'</strong>'+
+    return '<button class="overview-card" type="button" data-nav="'+escapeHtml(key)+'"><span class="overview-name">'+icon("activity")+escapeHtml(metric.name)+'</span><strong>'+escapeHtml(metricValue(a.value,metric))+'</strong>'+
       (account?"":'<small>'+escapeHtml(difference===null?"비교 데이터 없음":signed(difference,metric.kind==="ratio"?"%p":"")+" 변화")+'</small><canvas class="spark" aria-hidden="true" data-spark="'+escapeHtml(JSON.stringify(spark.map(bin=>bin.value)))+'"></canvas>')+
       '<small>'+escapeHtml(dateText)+(group.kind==="sample"?" · 샘플 데이터":"")+'</small></button>';
   }).join("");
@@ -121,21 +120,22 @@ function overview(items,account){
     return header(account.name,account.platform+" 계정 KPI · "+currentTime(account.observed),refresh)+
       '<div class="overview-grid">'+cards+'</div><div class="account-note"><p>출처 <a href="'+escapeHtml(account.providerDocs)+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(account.provider)+'</a> · <a href="'+escapeHtml(account.url)+'" target="_blank" rel="noopener noreferrer">원본 계정</a></p>'+
       account.providerNotes.map(note=>'<p>'+escapeHtml(note)+'</p>').join("")+
-      '<p>API 조회 결과는 현재 탭에서 확인할 수 있어요.</p></div>';
+      '<p>공개 페이지 조회 결과는 현재 탭에서 확인할 수 있어요.</p></div>';
   }
   return header("KPI 대시보드",items.length+"개 지표 · "+groups.length+"개 데이터 소스",actions)+'<div class="overview-grid">'+cards+'</div>';
 }
 function filterDate(id,title,value){
   return '<label class="filter"><span>'+title+'</span><input type="date" data-date="'+id+'" value="'+escapeHtml(value)+'"></label>';
 }
-function filterFields(group,s){
+function filterFields(group,s,metric){
   const dates=group.snapshot?"":filterDate("start","대상 시작",s.start)+filterDate("end","대상 종료",s.end)+filterDate("from","비교 시작",s.from)+filterDate("to","비교 종료",s.to);
   const dims=group.dimensions.map(dim=>{
     const values=[...new Set(group.rows.map(row=>segmentValue(row,dim)))].sort((a,b)=>a.localeCompare(b,"ko"));
     return '<label class="filter"><span>'+escapeHtml(group.columns[dim])+'</span><select data-filter="'+dim+'"><option value="">전체</option>'+
       values.map(value=>'<option value="'+escapeHtml(value)+'" '+(s.filters[dim]===value?"selected":"")+'>'+escapeHtml(value)+'</option>').join("")+'</select></label>';
   }).join("");
-  return '<div class="filters" aria-label="기간과 조건">'+dates+dims+'<label class="filter goal"><span>목표값</span><input type="number" inputmode="decimal" step="any" data-goal value="'+escapeHtml(s.goal)+'" placeholder="미설정"></label><button class="text-button" type="button" data-reset>초기화</button></div>';
+  const target=metric.abbreviated?"":'<label class="filter goal"><span>목표값</span><input type="number" inputmode="decimal" step="any" data-goal value="'+escapeHtml(s.goal)+'" placeholder="미설정"></label>';
+  return dates||dims||target?'<div class="filters" aria-label="기간과 조건">'+dates+dims+target+'<button class="text-button" type="button" data-reset>초기화</button></div>':"";
 }
 function binCaption(bin){
   return bin.day===bin.end?short(bin.day):short(bin.day)+"–"+short(bin.end);
@@ -213,8 +213,9 @@ function sources(group,metric,s,answer,step){
   const filters=Object.entries(s.filters).map(([dim,value])=>group.columns[dim]+" = "+value).join(", ")||"전체";
   const line=(name,value)=>'<dt>'+name+'</dt><dd>'+escapeHtml(value)+'</dd>';
   const origin=group.url?'<dt>원본 출처</dt><dd><a href="'+escapeHtml(group.url)+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(group.url)+'</a></dd>':line("원본 출처",group.kind==="sample"?"샘플 데이터 · 앱에 포함된 예시":group.name+" · "+group.sheet);
-  const provider=group.provider?'<dt>조회 API</dt><dd><a href="'+escapeHtml(group.providerDocs)+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(group.provider)+'</a></dd>':"";
-  return {warnings,content:'<details class="source"><summary>데이터 기준 및 출처'+(warnings.length?" · 확인 필요 "+warnings.length+"건":"")+'</summary><dl>'+origin+provider+(group.endpoint&&group.endpoint!==group.url?line("조회 엔드포인트",group.endpoint):"")+line("적용 기간",dateText)+line("적용 필터",filters)+line("지표 정의",formula(group,metric))+line("집계 단위",group.snapshot?"스냅샷":step+"일 · Asia/Seoul (KST)")+line("분석 갱신",currentTime(group.updated))+'</dl>'+
+  const provider=group.provider?'<dt>조회 페이지</dt><dd><a href="'+escapeHtml(group.providerDocs)+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(group.provider)+'</a></dd>':"";
+  const reader=group.readerDocs?'<dt>조회 경로</dt><dd><a href="'+escapeHtml(group.readerDocs)+'" target="_blank" rel="noopener noreferrer">CORS.dev 공개 페이지 전달</a></dd>':"";
+  return {warnings,content:'<details class="source"><summary>데이터 기준 및 출처'+(warnings.length?" · 확인 필요 "+warnings.length+"건":"")+'</summary><dl>'+origin+provider+reader+(group.endpoint&&group.endpoint!==group.url?line("조회 엔드포인트",group.endpoint):"")+line("적용 기간",dateText)+line("적용 필터",filters)+line("지표 정의",formula(group,metric))+line("집계 단위",group.snapshot?"스냅샷":step+"일 · Asia/Seoul (KST)")+line("분석 갱신",currentTime(group.updated))+'</dl>'+
     (warnings.length?'<ul>'+warnings.map(warning=>'<li>[확인 필요] '+escapeHtml(warning)+'</li>').join("")+'</ul>':"")+'</details>'};
 }
 function detail(item){
@@ -222,23 +223,23 @@ function detail(item){
   const {a,b}=answer;
   const difference=a.value!==null&&b.value!==null?a.value-b.value:null;
   const relative=difference!==null&&b.value!==0?100*difference/Math.abs(b.value):null;
-  const goal=num(s.goal),attainment=a.value!==null&&goal!==null&&goal>0?100*a.value/goal:null;
+  const goal=num(s.goal),attainment=!metric.abbreviated&&a.value!==null&&goal!==null&&goal>0?100*a.value/goal:null;
   const atLeastOne=Math.max(distance(s.start,s.end),distance(s.from,s.to))+1;
   const step=atLeastOne>180?7:1;
   const current=group.snapshot?[]:series(answer.current,metric,s.start,s.end,step);
   const previous=group.snapshot?[]:series(answer.previous,metric,s.from,s.to,step);
   const src=sources(group,metric,s,answer,step);
-  const summary=stat("현재 값",fmt(a.value,metric.unit),group.snapshot?"스냅샷":period(s.start,s.end),"activity")+
+  const summary=stat("현재 값",metricValue(a.value,metric),group.snapshot?"스냅샷":period(s.start,s.end),"activity")+
     stat("비교 기간 값",fmt(b.value,metric.unit),group.snapshot?"기간 비교 없음":period(s.from,s.to),"clock")+
     stat("증감",signed(difference,metric.kind==="ratio"?"%p":metric.unit),relative===null?(b.value===0?"비교값 0 · 상대 증감률 계산 불가":"비교 데이터 없음"):signed(relative,"%")+" · 상대 증감률","delta")+
-    stat("목표 달성률",fmt(attainment,"%"),goal===null?"목표 미설정":goal<=0?"양수 목표값이 필요해요":"목표 "+fmt(goal,metric.unit),"target");
+    stat("목표 달성률",fmt(attainment,"%"),metric.abbreviated?"축약 공개 수치":goal===null?"목표 미설정":goal<=0?"양수 목표값이 필요해요":"목표 "+fmt(goal,metric.unit),"target");
   const count=Math.max(current.length,previous.length);
   const hasTrend=[...current,...previous].some(bin=>bin.value!==null);
   const plot=hasTrend?'<div class="plot"><canvas id="plot" role="img" aria-label="대상 기간과 비교 기간의 KPI 추이"></canvas></div><div class="plot-control"><label for="plot-point">구간 탐색</label><input type="range" id="plot-point" min="0" max="'+(count-1)+'" value="'+(count-1)+'" '+(count===1?"disabled":"")+'></div><div id="plot-readout" class="plot-readout" aria-live="polite"></div>'
     :'<div class="empty-chart"><div class="empty-callout"><div class="empty-icon">'+icon("chart")+'</div><strong>'+(group.snapshot?"스냅샷 지표":"표시할 데이터가 없어요")+'</strong><p>'+(group.snapshot?"날짜별 데이터 파일을 추가하면 추이를 볼 수 있어요.":"기간이나 필터를 바꿔 보세요.")+'</p></div></div>';
   const name=(group.kind==="sample"?"예시 데이터":sourceName(group))+" · "+formula(group,metric);
   const notice=src.warnings.length?'<button class="text-button" type="button" data-source>[확인 필요] '+src.warnings.length+'건</button>':"";
-  return {current,previous,metric,hasTrend,html:header(metric.name,name,notice,group.kind==="sample")+filterFields(group,s)+'<div class="summary-grid">'+summary+'</div>'+
+  return {current,previous,metric,hasTrend,html:header(metric.name,name,notice,group.kind==="sample")+filterFields(group,s,metric)+'<div class="summary-grid">'+summary+'</div>'+
     '<div class="analysis-grid"><section class="panel"><div class="panel-head"><div><h2>KPI 추이</h2><p>'+(group.snapshot?"조회 가능한 값 한 시점":step+"일 단위 · 기간 시작부터 같은 순번으로 비교")+'</p></div>'+(!group.snapshot?legend():"")+'</div>'+plot+'</section>'+
     '<section class="panel"><div class="panel-head"><div><h2>주요 변동 구간</h2><p>대상 기간에서 가장 큰 변화</p></div></div><div class="side-insight">'+insight(current,metric,group,s.dimension)+'</div></section></div>'+
     segments(group,metric,s,answer)+src.content};
@@ -430,30 +431,6 @@ function mappingDialog(){
 function checkBuild(){
   $("#build").disabled=!mapping.some(source=>source.chosen?.size&&source.profile&&(source.date===null||source.profile.rows.some(row=>buildData({...source.profile,rows:[row]},source.date,[]).dates.length)));
 }
-function renderConnection(){
-  const youtube=connectionPlatform==="youtube";
-  const name=youtube?"YouTube":"Instagram";
-  const saved=connections[connectionPlatform];
-  for(const button of $("#account-connection").querySelectorAll("[data-provider]")){
-    button.setAttribute("aria-pressed",String(button.dataset.provider===connectionPlatform));
-  }
-  $("#connect-title").textContent=name+" 연결";
-  $("#connect-detail").textContent=youtube
-    ?"YouTube Data API v3 키를 연결하면 채널 링크에서 공개 지표를 가져올 수 있어요."
-    :"Meta 앱으로 권한을 받은 프로페셔널 계정 ID와 액세스 토큰을 연결하세요.";
-  $("#connection-fields").innerHTML=youtube
-    ? '<label>YouTube Data API 키<textarea id="connection-secret" rows="1" autocomplete="off" spellcheck="false" required></textarea></label><a href="https://developers.google.com/youtube/v3/getting-started" target="_blank" rel="noopener noreferrer">Google API 키 설정 안내</a>'
-    : '<label>연동한 Instagram 프로페셔널 계정 ID<input id="connection-id" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]{5,30}" required></label><label>Meta 액세스 토큰<textarea id="connection-secret" rows="1" autocomplete="off" spellcheck="false" required></textarea></label><a href="https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-facebook-login/business-discovery" target="_blank" rel="noopener noreferrer">Meta Business Discovery 연결 안내</a>';
-  if(!youtube&&saved) $("#connection-id").value=saved.accountId;
-  $("#clear-connection").hidden=!saved;
-  $("#save-connection").textContent=resumeAnalysis?"연결하고 분석":"연결";
-}
-function connect(platform,resume=false){
-  connectionPlatform=platform;
-  resumeAnalysis=resume;
-  renderConnection();
-  $("#account-connection").showModal();
-}
 function saveSocial(snapshot){
   const index=groups.findIndex(group=>group.connectionPlatform===snapshot.connectionPlatform&&group.providerIdentity===snapshot.providerIdentity);
   const group={...snapshot,id:index===-1?selfId():groups[index].id};
@@ -469,15 +446,11 @@ async function startAnalysis(event){
   let social;
   try{social=url?accountLink(url):null;}
   catch(error){status(error.message);return;}
-  const connection=connections[social?.platform];
-  if(social&&!hasConnection(social,connection)){
-    status(social.name+" API 연결 정보를 입력하면 계정 KPI를 조회합니다.");
-    connect(social.platform,true);
-    return;
-  }
-  setBusy(true);status("데이터 출처와 사용할 수 있는 열을 확인하는 중이에요.");
-  const tasks=[...selection.map(file=>[file.name,()=>readFile(file)]),...(url?[[url,()=>readLink(url)]]:[])];
-  if(social) tasks[tasks.length-1]=[social.name,()=>socialSnapshot(social,connection)];
+  setBusy(true);
+  status(social?social.name+" 공개 계정의 KPI를 조회하는 중이에요.":"데이터 출처와 사용할 수 있는 열을 확인하는 중이에요.");
+  const tasks=selection.map(file=>[file.name,()=>readFile(file)]);
+  if(social) tasks.push([social.name,()=>socialSnapshot(social)]);
+  else if(url) tasks.push([url,()=>readLink(url)]);
   const results=await Promise.allSettled(tasks.map(([,load])=>load()));
   mapping=[];
   const failed=[];
@@ -542,38 +515,6 @@ function sample(){
   navigate(group.id+":"+metrics[0].id);
 }
 $("#intake").addEventListener("submit",startAnalysis);
-$("#accounts").addEventListener("click",()=>{
-  let platform=connectionPlatform;
-  try{platform=accountLink($("#url").value.trim())?.platform||platform;}catch{}
-  connect(platform);
-});
-$("#account-connection").addEventListener("click",event=>{
-  const platform=event.target.closest("[data-provider]")?.dataset.provider;
-  if(!platform||platform===connectionPlatform) return;
-  connectionPlatform=platform;
-  resumeAnalysis=false;
-  renderConnection();
-});
-$("#close-connection").addEventListener("click",()=>$("#account-connection").close());
-$("#clear-connection").addEventListener("click",()=>{
-  delete connections[connectionPlatform];
-  $("#account-connection").close();
-  status("현재 탭의 API 연결 정보를 지웠어요.");
-});
-$("#account-connection").addEventListener("close",()=>{ $("#connection-fields").replaceChildren(); });
-$("#connection-form").addEventListener("submit",event=>{
-  event.preventDefault();
-  const secret=$("#connection-secret");
-  const value=secret.value.trim();
-  if(!value){secret.value="";secret.reportValidity();return;}
-  connections[connectionPlatform]=connectionPlatform==="youtube"
-    ? {key:value}
-    : {token:value,accountId:$("#connection-id").value};
-  const run=resumeAnalysis;
-  $("#account-connection").close();
-  if(run) startAnalysis();
-  else status("API 연결 정보를 설정했어요. 같은 탭에서 계정 링크를 입력해 분석을 시작하세요.");
-});
 $("#upload").addEventListener("click",()=>$("#file").click());
 $("#file").addEventListener("change",event=>{addFiles(event.target.files);event.target.value="";});
 $("#files").addEventListener("click",event=>{
