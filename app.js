@@ -294,7 +294,7 @@ function hookPlot(model){
     const x=i=>left+(count===1?available/2:i*available/(count-1));
     const y=value=>plotBottom-(plotBottom-plotTop)*(value-bottom)/(top-bottom);
     space={left,available};
-    context.font="11px system-ui";
+    context.font='11px "Pretendard Variable", sans-serif';
     context.textAlign="right";context.textBaseline="middle";
     for(let i=0;i<=4;i++){
       const value=bottom+(top-bottom)*i/4,yy=y(value);
@@ -338,6 +338,7 @@ function hookPlot(model){
   resize=new ResizeObserver(draw);
   resize.observe(canvas);
   pick(selected);
+  document.fonts.ready.then(()=>{if(canvas.isConnected) draw();});
 }
 function render(){
   resize?.disconnect();
