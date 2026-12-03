@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="웹사이트, SNS 링크와 데이터 파일을 KPI 대시보드로 분석하세요.">
+<title>KPI Studio · 지표 분석</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<aside id="sidebar" class="sidebar" aria-label="대시보드 탐색">
+  <div class="brand"><span class="brand-icon" data-icon="activity"></span><div>KPI Studio<small>지표 분석 워크스페이스</small></div></div>
+  <button id="new" type="button" class="primary new"><span data-icon="plus"></span> 새 분석</button>
+  <nav id="navigation"></nav>
+  <div class="sidebar-bottom"><span data-icon="lock"></span><div>이 브라우저에 저장<small>업로드한 파일은 서버로 보내지 않아요.</small></div></div>
+</aside>
+<button id="scrim" class="scrim" type="button" aria-label="메뉴 닫기" hidden></button>
+<main>
+  <div class="topbar"><button id="menu" class="icon-button menu" type="button" aria-label="메뉴 열기" aria-expanded="false" aria-controls="sidebar"><span data-icon="menu"></span></button><div><span>워크스페이스</span><span class="slash">/</span><strong id="breadcrumb">전체 보기</strong></div></div>
+  <div class="workspace">
+    <section class="intake" aria-label="데이터 입력">
+      <form id="intake" class="intake-form" novalidate>
+        <label class="url-box"><span data-icon="link"></span><span class="sr-only">웹사이트 또는 SNS 계정 링크</span><input id="url" type="url" placeholder="웹사이트 또는 SNS 계정 링크를 붙여넣으세요" autocomplete="off" spellcheck="false"></label>
+        <input id="file" type="file" accept=".csv,.xlsx" multiple hidden>
+        <button id="upload" class="soft upload" type="button"><span data-icon="upload"></span> 파일 업로드</button>
+        <button id="analyze" class="primary" type="submit"><span data-icon="spark"></span><span id="analyze-label">분석 시작</span></button>
+      </form>
+      <div class="intake-meta"><span>URL · CSV · XLSX</span><div id="files"></div><span id="active-source" hidden></span></div>
+      <p id="status" role="status" hidden></p>
+    </section>
+    <div id="view"></div>
+  </div>
+</main>
+<dialog id="mapping"><div class="dialog-body"><div class="dialog-heading"><div><h2>데이터 확인</h2><p>시트와 날짜 열을 확인하고 대시보드에 추가할 KPI를 선택하세요.</p></div><button id="close-mapping" type="button" class="icon-button" aria-label="닫기"><span data-icon="close"></span></button></div><div id="mapping-content"></div><div class="dialog-actions"><button id="cancel-mapping" class="soft" type="button">취소</button><button id="build" class="primary" type="button">대시보드 생성</button></div></div></dialog>
+<script type="module" src="./app.js"></script>
+</body>
+</html>
