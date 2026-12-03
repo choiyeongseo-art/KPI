@@ -25,13 +25,22 @@
         <button id="upload" class="soft upload" type="button"><span data-icon="upload"></span> 파일 업로드</button>
         <button id="analyze" class="primary" type="submit"><span data-icon="spark"></span><span id="analyze-label">분석 시작</span></button>
       </form>
-      <div class="intake-meta"><span>URL · CSV · XLSX</span><div id="files"></div><span id="active-source" hidden></span></div>
+      <div class="intake-meta"><span>URL · CSV · XLSX</span><button id="accounts" class="connection-link" type="button" aria-haspopup="dialog">YouTube · Instagram 연결</button><div id="files"></div><span id="active-source" hidden></span></div>
       <p id="status" role="status" hidden></p>
     </section>
     <div id="view"></div>
   </div>
 </main>
 <dialog id="mapping"><div class="dialog-body"><div class="dialog-heading"><div><h2>데이터 확인</h2><p>시트와 날짜 열을 확인하고 대시보드에 추가할 KPI를 선택하세요.</p></div><button id="close-mapping" type="button" class="icon-button" aria-label="닫기"><span data-icon="close"></span></button></div><div id="mapping-content"></div><div class="dialog-actions"><button id="cancel-mapping" class="soft" type="button">취소</button><button id="build" class="primary" type="button">대시보드 생성</button></div></div></dialog>
+<dialog id="account-connection" aria-labelledby="connect-title">
+  <form id="connection-form" class="dialog-body" autocomplete="off">
+    <div class="dialog-heading"><div><h2 id="connect-title">SNS API 연결</h2><p id="connect-detail"></p></div><button id="close-connection" class="icon-button" type="button" aria-label="연결 설정 닫기"><span data-icon="close"></span></button></div>
+    <div class="tabset" aria-label="연결할 플랫폼"><button type="button" data-provider="youtube" aria-pressed="true">YouTube</button><button type="button" data-provider="instagram" aria-pressed="false">Instagram</button></div>
+    <div id="connection-fields" class="connection-fields"></div>
+    <p class="muted">연결 정보는 현재 탭에서만 사용하며 공식 Google 또는 Meta API에만 전송합니다.</p>
+    <div class="dialog-actions"><button id="clear-connection" class="soft" type="button" hidden>연결 해제</button><button id="save-connection" class="primary" type="submit">연결</button></div>
+  </form>
+</dialog>
 <script type="module" src="./app.js"></script>
 </body>
 </html>
