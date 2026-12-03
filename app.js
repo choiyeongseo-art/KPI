@@ -108,19 +108,18 @@ function overview(items,account){
     const {group,metric,key}=item,s=getSettings(item);
     const {a,b,current}=analyze(group,metric,s);
     const difference=a.value!==null&&b.value!==null?a.value-b.value:null;
-    const dateText=account?metric.definition:group.snapshot ? (group.observed?"스냅샷 · "+currentTime(group.observed):"업로드 데이터 스냅샷") : period(s.start,s.end);
+    const dateText=group.snapshot ? (group.observed?"스냅샷 · "+currentTime(group.observed):"업로드 데이터 스냅샷") : period(s.start,s.end);
     const spark=group.snapshot?[]:series(current,metric,s.start,s.end,Math.max(1,Math.ceil((distance(s.start,s.end)+1)/28)));
     return '<button class="overview-card" type="button" data-nav="'+escapeHtml(key)+'"><span class="overview-name">'+icon("activity")+escapeHtml(metric.name)+'</span><strong>'+escapeHtml(metricValue(a.value,metric))+'</strong>'+
       (account?"":'<small>'+escapeHtml(difference===null?"비교 데이터 없음":signed(difference,metric.kind==="ratio"?"%p":"")+" 변화")+'</small><canvas class="spark" aria-hidden="true" data-spark="'+escapeHtml(JSON.stringify(spark.map(bin=>bin.value)))+'"></canvas>')+
-      '<small>'+escapeHtml(dateText)+(group.kind==="sample"?" · 샘플 데이터":"")+'</small></button>';
+      (account?"":'<small>'+escapeHtml(dateText)+(group.kind==="sample"?" · 샘플 데이터":"")+'</small>')+'</button>';
   }).join("");
   const actions='<button class="soft" type="button" data-example>'+icon("chart")+' 예시 보기</button>';
   if(account){
     const refresh='<button class="soft" type="button" data-refresh="'+escapeHtml(account.lookupUrl)+'">'+icon("clock")+' 다시 조회</button>';
     return header(account.name,account.platform+" 계정 KPI · "+currentTime(account.observed),refresh)+
       '<div class="overview-grid">'+cards+'</div><div class="account-note"><p>출처 <a href="'+escapeHtml(account.providerDocs)+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(account.provider)+'</a> · <a href="'+escapeHtml(account.url)+'" target="_blank" rel="noopener noreferrer">원본 계정</a></p>'+
-      account.providerNotes.map(note=>'<p>'+escapeHtml(note)+'</p>').join("")+
-      '<p>공개 페이지 조회 결과는 현재 탭에서 확인할 수 있어요.</p></div>';
+      '</div>';
   }
   return header("KPI 대시보드",items.length+"개 지표 · "+groups.length+"개 데이터 소스",actions)+'<div class="overview-grid">'+cards+'</div>';
 }
@@ -214,7 +213,7 @@ function sources(group,metric,s,answer,step){
   const line=(name,value)=>'<dt>'+name+'</dt><dd>'+escapeHtml(value)+'</dd>';
   const origin=group.url?'<dt>원본 출처</dt><dd><a href="'+escapeHtml(group.url)+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(group.url)+'</a></dd>':line("원본 출처",group.kind==="sample"?"샘플 데이터 · 앱에 포함된 예시":group.name+" · "+group.sheet);
   const provider=group.provider?'<dt>조회 페이지</dt><dd><a href="'+escapeHtml(group.providerDocs)+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(group.provider)+'</a></dd>':"";
-  const reader=group.readerDocs?'<dt>조회 경로</dt><dd><a href="'+escapeHtml(group.readerDocs)+'" target="_blank" rel="noopener noreferrer">CORS.dev 공개 페이지 전달</a></dd>':"";
+  const reader=group.readerDocs?'<dt>조회 경로</dt><dd>공개 계정 주소를 <a href="'+escapeHtml(group.readerDocs)+'" target="_blank" rel="noopener noreferrer">CORS.dev</a>로 전달해 조회합니다.</dd>':"";
   return {warnings,content:'<details class="source"><summary>데이터 기준 및 출처'+(warnings.length?" · 확인 필요 "+warnings.length+"건":"")+'</summary><dl>'+origin+provider+reader+(group.endpoint&&group.endpoint!==group.url?line("조회 엔드포인트",group.endpoint):"")+line("적용 기간",dateText)+line("적용 필터",filters)+line("지표 정의",formula(group,metric))+line("집계 단위",group.snapshot?"스냅샷":step+"일 · Asia/Seoul (KST)")+line("분석 갱신",currentTime(group.updated))+'</dl>'+
     (warnings.length?'<ul>'+warnings.map(warning=>'<li>[확인 필요] '+escapeHtml(warning)+'</li>').join("")+'</ul>':"")+'</details>'};
 }
